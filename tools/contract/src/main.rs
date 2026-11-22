@@ -9,11 +9,13 @@
 //! hoxorion-contract dco --base <sha> --head <sha>
 //! hoxorion-contract normalize --license MPL-2.0 --terms <folder with LICENSE-*, DCO, CLA.md>
 //! hoxorion-contract message --signoff "Name <email>"   (a commit message, stdin to stdout)
+//! hoxorion-contract logo --terms <file> --list "<files>" [--then "<text>"] <logo.svg>...
 //! ```
 
 mod dco;
 mod git;
 mod licensing;
+mod logo;
 mod message;
 mod normalize;
 
@@ -21,7 +23,7 @@ use std::process::ExitCode;
 
 type Result<T> = std::result::Result<T, String>;
 
-const USAGE: &str = "usage:\n  hoxorion-contract licensing --license <SPDX id>\n  hoxorion-contract dco --base <sha> --head <sha>\n  hoxorion-contract normalize --license <SPDX id> --terms <folder>\n  hoxorion-contract message --signoff <Name <email>>";
+const USAGE: &str = "usage:\n  hoxorion-contract licensing --license <SPDX id>\n  hoxorion-contract dco --base <sha> --head <sha>\n  hoxorion-contract normalize --license <SPDX id> --terms <folder>\n  hoxorion-contract message --signoff <Name <email>>\n  hoxorion-contract logo --terms <file> --list <files> [--then <text>] <logo.svg>...";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -30,6 +32,7 @@ fn main() -> ExitCode {
         Some("dco") => dco::run(&args[1..]),
         Some("normalize") => normalize::run(&args[1..]),
         Some("message") => message::run(&args[1..]),
+        Some("logo") => logo::run(&args[1..]),
         _ => Err(USAGE.to_owned()),
     };
     match result {
