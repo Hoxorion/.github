@@ -1,0 +1,6 @@
+{
+  "name": "Hoxorion CI",
+  "description": "Formatting, clippy, tests, documentation, advisories and CodeQL for a Hoxorion package.",
+  "iconName": "octicon shield-check",
+  "categories": ["Rust"]
+}

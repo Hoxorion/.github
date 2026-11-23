@@ -1,0 +1,29 @@
+# Checks this package with the shared Rust and CodeQL workflows. Name in `siblings` every
+# package this one depends on by path; the rest has defaults (see .github/workflows/rust.yml
+# in Hoxorion/.github).
+name: CI
+
+on:
+  push:
+    branches: [ $default-branch ]
+  pull_request:
+  schedule:
+    # Weekly, for advisories and queries published against unchanged code.
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    uses: Hoxorion/.github/.github/workflows/rust.yml@master
+    with:
+      siblings: ''
+
+  codeql:
+    uses: Hoxorion/.github/.github/workflows/codeql.yml@master
+    permissions:
+      contents: read
+      security-events: write
+      actions: read

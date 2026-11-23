@@ -1,0 +1,148 @@
+# The Rust checks every Hoxorion package is held to, in one place. A package calls this from
+# its own ci.yml (see workflow-templates/ci.yml), saying only what is particular to it:
+#
+#   Formatting    - cargo fmt --check.
+#   Lint          - clippy on every target, every warning an error.
+#   Tests         - cargo test, unless the package's tests need what CI does not have.
+#   Documentation - cargo doc, a broken link or malformed comment an error.
+#   Advisories    - cargo audit against the lockfile, when the package has one.
+#
+# The packages depend on each other by `path = "../hoxorion-<name>"`, so the package is
+# checked out beside the ones it names in `siblings`, in the same flat layout.
+#
+# The siblings are public and are read without credentials.
+name: Rust
+
+on:
+  workflow_call:
+    inputs:
+      siblings:
+        description: The packages this one depends on by path, space-separated (hoxorion-core ...).
+        required: false
+        type: string
+        default: ''
+      directory:
+        description: Where the Cargo package is inside the repository, when not at its root.
+        required: false
+        type: string
+        default: .
+      target:
+        description: A target to build for instead of the runner's own (its std is installed).
+        required: false
+        type: string
+        default: ''
+      packages:
+        description: Ubuntu packages the build needs (a linker, a C compiler), space-separated.
+        required: false
+        type: string
+        default: ''
+      features:
+        description: Feature flags for clippy, test and doc.
+        required: false
+        type: string
+        default: --all-features
+      test:
+        description: Whether to run the tests. Off where they need what CI has not got.
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  rust:
+    name: fmt, clippy, test, doc
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+
+      # Each sibling beside this package, as `path = "../<name>"` expects.
+      - name: Check out the packages this one depends on
+        if: inputs.siblings != ''
+        env:
+          SIBLINGS: ${{ inputs.siblings }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          for name in $SIBLINGS; do
+            git clone --quiet --depth 1 "https://github.com/$OWNER/$name.git" "$name"
+            echo "$name at $(git -C "$name" rev-parse --short HEAD)"
+          done
+
+      - name: Install build packages
+        if: inputs.packages != ''
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          sudo apt-get update
+          # Word splitting is the point: one argument per package.
+          # shellcheck disable=SC2086
+          sudo apt-get install -y --no-install-recommends $PACKAGES
+
+      - name: Install Rust (stable, rustfmt, clippy)
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          if [ -n "$TARGET" ]; then rustup target add "$TARGET"; fi
+
+      - name: Formatting
+        working-directory: ${{ github.event.repository.name }}/${{ inputs.directory }}
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        working-directory: ${{ github.event.repository.name }}/${{ inputs.directory }}
+        env:
+          FEATURES: ${{ inputs.features }}
+        run: |
+          # shellcheck disable=SC2086 # one argument per flag
+          cargo clippy --all-targets $FEATURES -- -D warnings
+
+      - name: Tests
+        if: inputs.test
+        working-directory: ${{ github.event.repository.name }}/${{ inputs.directory }}
+        env:
+          FEATURES: ${{ inputs.features }}
+        run: |
+          # shellcheck disable=SC2086 # one argument per flag
+          cargo test $FEATURES
+
+      - name: Documentation
+        working-directory: ${{ github.event.repository.name }}/${{ inputs.directory }}
+        env:
+          FEATURES: ${{ inputs.features }}
+        run: |
+          # shellcheck disable=SC2086 # one argument per flag
+          cargo doc --no-deps $FEATURES
+
+  audit:
+    name: Advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: cargo-audit@0.22.2
+      # A library leaves its lockfile to whoever builds it; with none, there is nothing to
+      # audit here, and the packages that build it audit it through theirs.
+      - name: Audit the locked dependencies
+        env:
+          LOCKFILE: ${{ inputs.directory }}/Cargo.lock
+        run: |
+          if [ -f "$LOCKFILE" ]; then
+            cargo audit --file "$LOCKFILE" --deny warnings
+          else
+            echo "No $LOCKFILE: nothing to audit."
+          fi
