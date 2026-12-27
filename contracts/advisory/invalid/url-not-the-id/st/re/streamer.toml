@@ -1,0 +1,33 @@
+# expect: url must be
+package = "streamer"
+
+[[advisories]]
+id = "HXN-2026-0002"
+package = "streamer"
+kind = "vulnerability"
+severity = "critical"
+cvss = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+title = "Long object names overflow the server's buffer"
+description = "CreateDynamicObject copies the name into a fixed buffer without checking its length.\nA script that passes player input there lets a player run code on the server."
+categories = [ "code-execution", "memory-corruption" ]
+keywords = [ "buffer", "objects" ]
+aliases = [ "CVE-2026-12345", "GHSA-2c4f-6h8j-9mpq" ]
+related = [ "HXN-2026-0001" ]
+platforms = [ "windows-x86", "linux-x86" ]
+parts = [ "plugins", "includes" ]
+functions = [ "CreateDynamicObject" ]
+patched = [ "^1.2.4", ">=2.0.1" ]
+unaffected = [ "<1.0.0" ]
+links = [ "https://github.com/owner/streamer/security/advisories/GHSA-2c4f-6h8j-9mpq" ]
+published = "2026-12-26"
+url = "https://hoxorion.org/advisories/HXN-2026-9999"
+
+[[advisories]]
+id = "HXN-2026-0001"
+package = "streamer"
+kind = "unsound"
+title = "Objects may be streamed twice"
+description = "Reported in error: the duplicate came from the script."
+published = "2026-12-20"
+withdrawn = "2026-12-22"
+url = "https://hoxorion.org/advisories/HXN-2026-0001"

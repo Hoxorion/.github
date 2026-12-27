@@ -7,6 +7,9 @@
 #   Documentation - cargo doc, a broken link or malformed comment an error.
 #   Advisories    - cargo audit against the lockfile, when the package has one.
 #
+# The shared contracts (contracts/) are checked out beside the package as .github, so tests
+# that read the registry's files check them against the same samples as the site does.
+#
 # The packages depend on each other by `path = "../hoxorion-<name>"`, so the package is
 # checked out beside the ones it names in `siblings`, in the same flat layout.
 #
@@ -77,6 +80,15 @@ jobs:
             git clone --quiet --depth 1 "https://github.com/$OWNER/$name.git" "$name"
             echo "$name at $(git -C "$name" rev-parse --short HEAD)"
           done
+
+      # The shared contracts (contracts/ of this repository), beside the package as
+      # `../.github/contracts`, where the tests of the packages that read the registry look.
+      - name: Check out the shared contracts
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          git clone --quiet --depth 1 "https://github.com/$OWNER/.github.git" .github
+          echo "contracts at $(git -C .github rev-parse --short HEAD)"
 
       - name: Install build packages
         if: inputs.packages != ''

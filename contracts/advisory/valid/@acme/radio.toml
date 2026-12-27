@@ -1,0 +1,11 @@
+package = "acme/radio"
+
+[[advisories]]
+id = "HXN-2026-0003"
+package = "acme/radio"
+kind = "notice"
+title = "Stations moved to a new address"
+description = "Versions before 2.0 point at a host that is gone."
+patched = [ ">=2.0.0" ]
+published = "2026-12-27"
+url = "https://hoxorion.org/advisories/HXN-2026-0003"

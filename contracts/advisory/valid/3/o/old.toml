@@ -1,0 +1,6 @@
+package = "old"
+advisories = []
+
+[unmaintained]
+since = "2024-03-13"
+automatic = true

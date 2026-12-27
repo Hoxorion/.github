@@ -1,0 +1,56 @@
+[[versions]]
+name = "streamer"
+vers = "1.0.0"
+kind = "plugin"
+license = "Apache-2.0"
+repository = "https://github.com/owner/streamer"
+tag = "v1.0.0"
+yanked = true
+
+[[versions.files]]
+platform = "windows-x86"
+into = "plugins"
+url = "https://github.com/owner/pkg/releases/download/v1/streamer.dll"
+size = 204800
+sha256 = "c88ee27cb9dbe1969c93391c64a060e95cc5442935c50fb6fbf7eb0b673728c1"
+
+[[versions.files]]
+platform = "any"
+into = "includes"
+url = "https://github.com/owner/pkg/releases/download/v1/streamer.inc"
+size = 9120
+sha256 = "68efbf0bcba4c26bd3e42694be37204688bbab4dc6586e368dc13dd59999d934"
+
+[[versions]]
+name = "streamer"
+vers = "1.1.0"
+kind = "plugin"
+license = "Apache-2.0"
+repository = "https://github.com/owner/streamer"
+tag = "v1.1.0"
+yanked = false
+
+[[versions.files]]
+platform = "windows-x86"
+into = "plugins"
+url = "https://github.com/owner/pkg/releases/download/v1/streamer.dll"
+size = 208896
+sha256 = "c88ee27cb9dbe1969c93391c64a060e95cc5442935c50fb6fbf7eb0b673728c1"
+
+[[versions.files]]
+platform = "linux-x86"
+into = "plugins"
+url = "https://github.com/owner/pkg/releases/download/v1/streamer.so"
+size = 196608
+sha256 = "e70aa933d2e0a55f1bdadf29c4f71cd3a22550dfbc5e2d29815c307284e7c023"
+
+[[versions.files]]
+platform = "any"
+into = "includes"
+url = "https://github.com/owner/pkg/releases/download/v1/streamer.inc"
+size = 9344
+sha256 = "68efbf0bcba4c26bd3e42694be37204688bbab4dc6586e368dc13dd59999d934"
+
+[versions.deps]
+[versions.deps.includes]
+hoxorion-stdlib = "^0.1"

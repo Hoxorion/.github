@@ -1,0 +1,34 @@
+[[versions]]
+name = "rpg"
+vers = "0.3.0"
+kind = "gamemode"
+license = "MPL-2.0"
+repository = "https://github.com/owner/rpg"
+tag = "0.3.0"
+yanked = false
+
+[[versions.files]]
+platform = "any"
+url = "https://github.com/owner/pkg/releases/download/v1/rpg.zip"
+size = 180224
+sha256 = "8f416e27d7a3c4723bfaad8eb194b7c0425452c2cbc22e0b56c333217a7ccf6a"
+
+[[versions.files.members]]
+path = "gamemodes/rpg.amx"
+size = 524288
+sha256 = "d814b5cd1857190173e578cb6fdcbb171b250b62d20fa4b64ca20a0cfafd5ce1"
+
+[[versions.files.members]]
+path = "includes/rpg/core.inc"
+size = 4096
+sha256 = "2b5f62f4801614838e6808719c35e307cf9747c46133e1d26b85190261d97b86"
+
+[[versions.files.members]]
+path = "scriptfiles/rpg/houses.toml"
+size = 2048
+sha256 = "609612e1bab189cc6fed94f3993d3a84ea405238d32d67e2007a56a003653576"
+
+[versions.deprecated]
+since = 1798675200
+note = "Split into rpg-core and rpg-houses."
+replacement = "rpg-core"
