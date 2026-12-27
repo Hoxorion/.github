@@ -46,6 +46,8 @@ const MAX_LINKS: usize = 8;
 const MAX_TAGS: usize = 8;
 const MAX_FUNCTIONS: usize = 32;
 const ADVISORY_URL: &str = "https://hoxorion.org/advisories/";
+/// The id of an advisory a pull request adds, until the registry gives it a code.
+const PLACEHOLDER: &str = "HXN-0000-0000";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -184,8 +186,14 @@ fn check(relative: &str, text: &str) -> Vec<String> {
         if !valid_id(&a.id) {
             errors.push(format!("`{}` is not an advisory id (HXN-YYYY-NNNN)", a.id));
         }
-        if !seen.insert(a.id.as_str()) {
+        // A new advisory in a pull request carries the placeholder until the registry gives it
+        // a code, as RustSec's do; several new ones may share it.
+        let new = a.id == PLACEHOLDER;
+        if !new && !seen.insert(a.id.as_str()) {
             errors.push(at("the id appears twice".into()));
+        }
+        if new && a.withdrawn.is_some() {
+            errors.push(at("a new advisory cannot be withdrawn".into()));
         }
         if a.package != file.package {
             errors.push(at(format!(

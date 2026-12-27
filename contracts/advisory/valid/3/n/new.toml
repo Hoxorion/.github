@@ -1,0 +1,23 @@
+package = "new"
+
+[[advisories]]
+id = "HXN-0000-0000"
+package = "new"
+kind = "vulnerability"
+severity = "medium"
+title = "Commands run without checking the admin level"
+description = "A player who knows the command name can kick others."
+categories = [ "authority-bypass" ]
+parts = [ "filterscripts" ]
+patched = [ ">=0.2.1" ]
+published = "2026-12-27"
+url = "https://hoxorion.org/advisories/HXN-0000-0000"
+
+[[advisories]]
+id = "HXN-0000-0000"
+package = "new"
+kind = "notice"
+title = "The configuration file moved"
+description = "From scriptfiles/new.ini to scriptfiles/new/config.toml in 0.2.0."
+published = "2026-12-27"
+url = "https://hoxorion.org/advisories/HXN-0000-0000"
