@@ -13,8 +13,7 @@ name: Triage
 on:
   workflow_call:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   triage:
