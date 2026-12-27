@@ -1,0 +1,6 @@
+{
+  "name": "Hoxorion stale",
+  "description": "Marks inactive issues and pull requests, and closes them if nothing happens.",
+  "iconName": "octicon clock",
+  "categories": ["Rust"]
+}

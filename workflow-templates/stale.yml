@@ -1,0 +1,18 @@
+# Marks issues and pull requests with no activity for 60 days, and closes them 14 days later
+# (see .github/workflows/stale.yml in Hoxorion/.github). `security` and `pinned` are spared.
+name: Stale
+
+on:
+  schedule:
+    - cron: '41 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stale:
+    uses: Hoxorion/.github/.github/workflows/stale.yml@master
+    permissions:
+      issues: write
+      pull-requests: write

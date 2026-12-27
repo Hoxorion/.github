@@ -1,0 +1,74 @@
+# Sorts every pull request as it is opened or edited, so nobody has to:
+#
+#   Title  - must follow Conventional Commits (`feat(scope): summary`), the form the history,
+#            the changelog and the version number are made from; a check fails otherwise.
+#   Type   - a label from the title's type: feat -> enhancement, fix -> bug, docs ->
+#            documentation, a `!` -> breaking.
+#   Size   - a label from the lines changed: size/XS up to size/XL.
+#
+# Runs on pull_request_target so that pull requests from forks can be labelled too. It never
+# checks out nor runs the pull request's code: it reads only the event's title and counts.
+name: Triage
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  triage:
+    name: Title and labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Title follows Conventional Commits
+        id: title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|test|refactor|perf|chore|build|ci|style|revert)(\([a-z0-9._/-]+\))?(!)?: [^ ].*[^.]$'
+          if ! printf '%s' "$TITLE" | grep -Eq "$pattern"; then
+            echo "::error::The title must follow Conventional Commits, e.g. 'fix(net): drop stale sessions' (no final period)."
+            exit 1
+          fi
+          type=$(printf '%s' "$TITLE" | sed -E 's/^([a-z]+).*/\1/')
+          breaking=$(printf '%s' "$TITLE" | grep -Eq '^[a-z]+(\([^)]*\))?!:' && echo yes || echo no)
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+          echo "breaking=$breaking" >> "$GITHUB_OUTPUT"
+
+      - name: Labels
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TYPE: ${{ steps.title.outputs.type }}
+          BREAKING: ${{ steps.title.outputs.breaking }}
+          CHANGED: ${{ github.event.pull_request.additions }}+${{ github.event.pull_request.deletions }}
+        run: |
+          label() { gh label create "$1" --repo "$REPO" --color "$2" --description "$3" --force >/dev/null; }
+          add=(); remove=()
+          case "$TYPE" in
+            feat) add+=(enhancement); label enhancement a2eeef "New feature or request" ;;
+            fix) add+=(bug); label bug d73a4a "Something isn't working" ;;
+            docs) add+=(documentation); label documentation 0075ca "Improvements or additions to documentation" ;;
+          esac
+          if [ "$BREAKING" = yes ]; then add+=(breaking); label breaking b60205 "Changes what users rely on"; fi
+          lines=$(( CHANGED ))
+          if   [ "$lines" -lt 10 ];   then size=XS
+          elif [ "$lines" -lt 100 ];  then size=S
+          elif [ "$lines" -lt 500 ];  then size=M
+          elif [ "$lines" -lt 1000 ]; then size=L
+          else size=XL; fi
+          for s in XS S M L XL; do
+            label "size/$s" ededed "About $s lines changed"
+            [ "$s" = "$size" ] && add+=("size/$s") || remove+=("size/$s")
+          done
+          args=()
+          for l in "${add[@]}"; do args+=(--add-label "$l"); done
+          for l in "${remove[@]}"; do args+=(--remove-label "$l"); done
+          gh pr edit "$NUMBER" --repo "$REPO" "${args[@]}"

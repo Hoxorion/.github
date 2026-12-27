@@ -1,0 +1,62 @@
+# Keeps the issue and pull request lists honest: whatever has had no activity for 60 days is
+# labelled `stale` with a comment saying so; still nothing 14 days later, it is closed with a
+# comment saying how to bring it back. Any new activity removes the label. Issues and pull
+# requests labelled `security` or `pinned` are never touched. Called on a schedule.
+name: Stale
+
+on:
+  workflow_call:
+    inputs:
+      days:
+        description: Days without activity before an item is marked stale.
+        required: false
+        type: number
+        default: 60
+      close-after:
+        description: Days a stale item waits before it is closed.
+        required: false
+        type: number
+        default: 14
+
+permissions:
+  contents: read
+
+jobs:
+  stale:
+    name: Mark and close inactive items
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Mark, unmark and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DAYS: ${{ inputs.days }}
+          CLOSE_AFTER: ${{ inputs.close-after }}
+        run: |
+          gh label create stale --repo "$REPO" --color cfd3d7 --description "No activity for a while" --force >/dev/null
+          now=$(date -u +%s)
+          gh api --paginate "repos/$REPO/issues?state=open&per_page=100" \
+            --jq '.[] | [.number, .updated_at, ([.labels[].name] | join(",")), (if .pull_request then "pr" else "issue" end)] | @tsv' |
+          while IFS=$'\t' read -r number updated labels kind; do
+            case ",$labels," in *,security,*|*,pinned,*) continue ;; esac
+            idle=$(( (now - $(date -u -d "$updated" +%s)) / 86400 ))
+            if [[ ",$labels," == *,stale,* ]]; then
+              # Marked: the mark itself is the last activity, so any later one is the
+              # author's. The comment we left counts too, hence the margin of one day.
+              marked=$(gh api "repos/$REPO/issues/$number/events" --jq '[.[] | select(.event == "labeled" and .label.name == "stale")] | last | .created_at')
+              since=$(( (now - $(date -u -d "${marked:-$updated}" +%s)) / 86400 ))
+              if [ "$(( idle + 1 ))" -lt "$since" ]; then
+                gh api -X DELETE "repos/$REPO/issues/$number/labels/stale" >/dev/null
+              elif [ "$since" -ge "$CLOSE_AFTER" ]; then
+                gh api "repos/$REPO/issues/$number/comments" -f body="Closed after $(( DAYS + CLOSE_AFTER )) days without activity. Comment or reopen it if it still matters." >/dev/null
+                gh api -X PATCH "repos/$REPO/issues/$number" -f state=closed >/dev/null
+              fi
+            elif [ "$idle" -ge "$DAYS" ]; then
+              gh api "repos/$REPO/issues/$number/labels" -f 'labels[]=stale' >/dev/null
+              gh api "repos/$REPO/issues/$number/comments" -f body="No activity for $DAYS days. This $kind will be closed in $CLOSE_AFTER days unless something happens here." >/dev/null
+            fi
+          done

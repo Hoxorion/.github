@@ -1,0 +1,6 @@
+{
+  "name": "Hoxorion triage",
+  "description": "Conventional Commits titles, and labels by type and size, on every pull request.",
+  "iconName": "octicon tag",
+  "categories": ["Rust"]
+}
