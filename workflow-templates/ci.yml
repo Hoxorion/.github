@@ -27,3 +27,22 @@ jobs:
       contents: read
       security-events: write
       actions: read
+
+  # The one check a ruleset requires: it fails when any job above failed or was cancelled,
+  # and a job skipped (CodeQL on a private repository) never leaves it pending.
+  result:
+    name: CI
+    needs: [ rust, codeql ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if jq -e 'any(.[]; . == "failure" or . == "cancelled")' <<< "$RESULTS" > /dev/null; then
+            echo '::error::A job failed or was cancelled.'
+            exit 1
+          fi
