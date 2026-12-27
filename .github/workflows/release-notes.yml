@@ -1,0 +1,123 @@
+# The version and the text of a release, the same in every package that releases.
+#
+# The tag, the manifest and CHANGELOG.md must agree, or the release would announce one
+# version and ship another: the tag `vX.Y.Z` must be the manifest's version, and the
+# changelog must have a dated section for it (`## [X.Y.Z] - YYYY-MM-DD`). A version with a
+# pre-release part (`0.2.0-rc.1`) is a pre-release.
+#
+# The text is that changelog section, which says what no list of commit titles can, plus
+# the "New Contributors" block and the "Full Changelog" link GitHub computes for the tag. It
+# is uploaded as the artifact `release-body` (release_body.md); the caller's release job
+# downloads it and hands it to the release.
+#
+# On a manual run there is no tag: the version is the manifest's, and nothing is published
+# when the caller passes `dry_run`.
+name: Release notes
+
+on:
+  workflow_call:
+    inputs:
+      manifest:
+        description: Cargo.toml whose version the tag must match
+        type: string
+        default: Cargo.toml
+      changelog:
+        description: The changelog, with a dated section per version
+        type: string
+        default: CHANGELOG.md
+      dry_run:
+        description: A manual run that builds without publishing
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: The version, without the `v`
+        value: ${{ jobs.notes.outputs.version }}
+      prerelease:
+        description: '`true` for a version with a pre-release part'
+        value: ${{ jobs.notes.outputs.prerelease }}
+      dry_run:
+        description: '`true` when nothing is to be published'
+        value: ${{ jobs.notes.outputs.dry_run }}
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    name: Version and notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      dry_run: ${{ steps.version.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          MANIFEST: ${{ inputs.manifest }}
+          CHANGELOG: ${{ inputs.changelog }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+        run: |
+          crate=$(cargo metadata --no-deps --format-version 1 --manifest-path "$MANIFEST" \
+            | jq -r --arg m "$(realpath "$MANIFEST")" '.packages[] | select(.manifest_path == $m) | .version')
+          if [ "$EVENT" = push ]; then
+            version="${GITHUB_REF_NAME#v}"
+            [ "$version" = "$crate" ] || {
+              echo "::error::the tag $GITHUB_REF_NAME does not match $MANIFEST, version $crate"
+              exit 1
+            }
+            dry_run=false
+          else
+            version="$crate"
+            dry_run="$DRY_RUN_INPUT"
+          fi
+          grep -Eq "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" "$CHANGELOG" || {
+              echo "::error::$CHANGELOG has no dated section for $version (## [$version] - YYYY-MM-DD)"
+              exit 1
+            }
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          {
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+            echo "dry_run=$dry_run"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Release text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          body=$(awk -v v="$VERSION" '/^## \[/ { on = index($0, "## [" v "]") == 1; next } on' "$CHANGELOG")
+          [ -n "$(tr -d '[:space:]' <<< "$body")" ] || {
+            echo "::error::the section for $VERSION in $CHANGELOG is empty"
+            exit 1
+          }
+          # Of GitHub's own notes, only the new contributors and the comparison link: its
+          # list of commits is what the changelog already says, with more context.
+          appendix=''
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            auto=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+              -f tag_name="$GITHUB_REF_NAME" -q .body 2> /dev/null || true)
+            appendix=$(sed -n '/^## New Contributors$/,$p' <<< "$auto")
+            [ -n "$appendix" ] || appendix=$(grep '^\*\*Full Changelog\*\*' <<< "$auto" | tail -1 || true)
+          fi
+          {
+            printf '%s\n' "$body"
+            [ -z "$appendix" ] || printf '\n---\n\n%s\n' "$appendix"
+          } > release_body.md
+          cat release_body.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-body
+          path: release_body.md
+          if-no-files-found: error
+          retention-days: 7
