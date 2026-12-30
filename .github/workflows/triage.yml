@@ -6,9 +6,10 @@
 #            documentation, a `!` -> breaking.
 #   Size   - a label from the lines changed: size/XS up to size/XL.
 #
-# Runs on pull_request: GitHub blocks pull_request_target on public repositories by default.
-# On a pull request from a fork the token is read-only, so the title is still checked and the
-# labels are skipped. It never checks out nor runs the pull request's code.
+# Runs on pull_request_target so that pull requests from forks can be labelled too. It never
+# checks out nor runs the pull request's code: it reads only the event's title and counts.
+# GitHub blocks pull_request_target on public repositories unless a workflow policy of the
+# organisation allows it for the caller's `.github/workflows/triage.yml`, and for that path only.
 name: Triage
 
 on:
@@ -41,8 +42,7 @@ jobs:
           echo "breaking=$breaking" >> "$GITHUB_OUTPUT"
 
       - name: Labels
-        # A fork's pull request gets a read-only token: labels are left to a maintainer.
-        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
