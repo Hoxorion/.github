@@ -1,11 +1,13 @@
 # Sorts every pull request: its title must follow Conventional Commits, and it is labelled by
-# type and size (see .github/workflows/triage.yml in Hoxorion/.github). The pull request's
-# code is never checked out.
+# type and size; an issue opened without a form is marked `triage` (see
+# .github/workflows/triage.yml in Hoxorion/.github). The pull request's code is never checked out.
 name: Triage
 
 on:
   pull_request_target:
     types: [opened, edited, synchronize, reopened]
+  issues:
+    types: [opened]
 
 permissions:
   contents: read

@@ -1,6 +1,6 @@
 {
   "name": "Hoxorion triage",
-  "description": "Conventional Commits titles, and labels by type and size, on every pull request.",
+  "description": "Conventional Commits titles and labels by type and size on every pull request, and a triage label on issues opened without a form.",
   "iconName": "octicon tag",
   "categories": ["Rust"]
 }

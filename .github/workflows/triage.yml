@@ -5,6 +5,7 @@
 #   Type   - a label from the title's type: feat -> enhancement, fix -> bug, docs ->
 #            documentation, a `!` -> breaking.
 #   Size   - a label from the lines changed: size/XS up to size/XL.
+#   Issues - one opened without a form, so without a label, is marked `triage`.
 #
 # Runs on pull_request_target so that pull requests from forks can be labelled too. It never
 # checks out nor runs the pull request's code: it reads only the event's title and counts.
@@ -20,6 +21,7 @@ permissions: {}
 jobs:
   triage:
     name: Title and labels
+    if: ${{ github.event_name != 'issues' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -73,3 +75,22 @@ jobs:
           for l in "${add[@]}"; do args+=(--add-label "$l"); done
           for l in "${remove[@]}"; do args+=(--remove-label "$l"); done
           gh pr edit "$NUMBER" --repo "$REPO" "${args[@]}"
+
+  issue:
+    # An issue opened through a form already carries the form's label. One opened without a
+    # form (the API, the command line) gets `triage`, so it is never left unsorted.
+    name: Issue without a label
+    if: ${{ github.event_name == 'issues' && toJSON(github.event.issue.labels) == '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Mark for triage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh label create triage --repo "$REPO" --color fbca04 --description "Waiting to be sorted" --force >/dev/null
+          gh issue edit "$NUMBER" --repo "$REPO" --add-label triage
